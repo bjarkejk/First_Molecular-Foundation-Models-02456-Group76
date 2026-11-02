@@ -1,0 +1,14 @@
+# Python-miljø og cache
+.venv/
+__pycache__/
+*.pyc
+
+# Data og resultater, der ikke skal på GitHub
+data/
+outputs/
+runs/
+multirun/
+*.pt
+
+# Systemfiler
+.DS_Store
