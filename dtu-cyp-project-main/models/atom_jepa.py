@@ -28,17 +28,26 @@ class AtomJEPAModel(nn.Module):
         self.cfg, self.folder = cfg, data_dir / 'conformers'
         self.encoder = AtomJEPA.from_pretrained(cfg.checkpoint, device=device,
                                                 precision=cfg.precision, cuequivariance=False)
-        self.encoder.set_grad_checkpointing(not cfg.freeze_encoder)
-        self.encoder.requires_grad_(not cfg.freeze_encoder)
+        self.set_frozen(cfg.freeze_encoder or cfg.freeze_epochs > 0)
         self.readout = build_readout(readout, self.encoder.embedding_dim, n_targets).to(self.encoder.device)
 
     @property
     def device(self):
         return self.encoder.device
 
+    def set_frozen(self, frozen):
+        self.frozen = frozen
+        self.encoder.set_grad_checkpointing(not frozen)
+        self.encoder.requires_grad_(not frozen)
+
+    def set_epoch(self, epoch):
+        """Called before each epoch: with freeze_epochs=k the encoder is frozen for epochs 1..k."""
+        if not self.cfg.freeze_encoder:
+            self.set_frozen(epoch <= self.cfg.freeze_epochs)
+
     def train(self, mode=True):
         super().train(mode)
-        if self.cfg.freeze_encoder:
+        if self.frozen:
             self.encoder.eval()
         return self
 
