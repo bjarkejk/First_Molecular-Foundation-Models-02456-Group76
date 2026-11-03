@@ -31,6 +31,13 @@ GRID = [
     ('lr1e-4', ['model.readout_lr=1e-4']),
     ('batch32', ['train.batch_size=32']),
     ('batch128', ['train.batch_size=128']),
+    # Round 2: combinations of the best single settings from round 1.
+    ('d0.3+lr3e-4', ['readout.dropout=0.3', 'model.readout_lr=3e-4']),
+    ('d0.5+lr3e-4', ['readout.dropout=0.5', 'model.readout_lr=3e-4']),
+    ('d0.3+lr3e-4+b32', ['readout.dropout=0.3', 'model.readout_lr=3e-4', 'train.batch_size=32']),
+    ('wd0.1+d0.3', ['train.weight_decay=0.1', 'readout.dropout=0.3']),
+    ('wd0.1+h256', ['train.weight_decay=0.1', 'readout.hidden_dim=256']),
+    ('wd0.1+d0.3+h256', ['train.weight_decay=0.1', 'readout.dropout=0.3', 'readout.hidden_dim=256']),
 ]
 METRIC = {'regression': ('macro_ST-RAE', min), 'classification': ('macro_MCC', max)}
 
@@ -93,9 +100,9 @@ def summarize(task, seeds):
             writer.writerows(rows)
     direction = 'lower is better' if pick is min else 'higher is better'
     print(f'\n{task}: validation {key} ({direction}), mean over seeds, best first')
-    print(f'{"config":<12} {"runs":>4} {"mean":>8} {"std":>7}  best epochs')
+    print(f'{"config":<16} {"runs":>4} {"mean":>8} {"std":>7}  best epochs')
     for r in rows:
-        print(f'{r["config"]:<12} {r["runs"]:>4} {r["val_mean"]:>8.4f} {r["val_std"]:>7.4f}  {r["best_epochs"]}')
+        print(f'{r["config"]:<16} {r["runs"]:>4} {r["val_mean"]:>8.4f} {r["val_std"]:>7.4f}  {r["best_epochs"]}')
     if rows:
         print(f'Saved {out}')
 
