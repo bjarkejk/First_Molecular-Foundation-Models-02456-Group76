@@ -1,14 +1,9 @@
 #!/usr/bin/env python3
-"""Tune the chosen baseline one setting at a time and rank the runs by VALIDATION score.
+"""Tune the morgan_rdkit_mlp baseline: one setting changed at a time, several training seeds,
+ranked by validation score only. Finished runs are skipped, so it can be restarted.
 
-Each configuration changes one thing from the defaults and is repeated for several training seeds
-(the data split is fixed by prepare_data.py). Only history.jsonl (validation) is read here, never
-the test metrics. Runs that already finished are skipped, so the script can be restarted.
-
-  python tune_baseline.py --task regression --jobs 2
-  python tune_baseline.py --task classification --seeds 42 --dry-run"""
+  python tune_baseline.py --task regression"""
 import argparse
-import csv
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -17,7 +12,7 @@ import subprocess
 import sys
 
 MODEL = 'morgan_rdkit_mlp'
-# (name, overrides). 'default' is the reference; every other row changes one thing.
+# (name, overrides). 'default' is the reference; round 2 combines the best single settings.
 GRID = [
     ('default', []),
     ('dropout0.3', ['readout.dropout=0.3']),
@@ -31,7 +26,6 @@ GRID = [
     ('lr1e-4', ['model.readout_lr=1e-4']),
     ('batch32', ['train.batch_size=32']),
     ('batch128', ['train.batch_size=128']),
-    # Round 2: combinations of the best single settings from round 1.
     ('d0.3+lr3e-4', ['readout.dropout=0.3', 'model.readout_lr=3e-4']),
     ('d0.5+lr3e-4', ['readout.dropout=0.5', 'model.readout_lr=3e-4']),
     ('d0.3+lr3e-4+b32', ['readout.dropout=0.3', 'model.readout_lr=3e-4', 'train.batch_size=32']),
@@ -47,83 +41,51 @@ def run_dir(task, name, seed):
 
 
 def best_validation(task, folder):
-    """(score, epoch) of the best validation epoch, or None if the run is not finished."""
-    history = folder / 'history.jsonl'
-    if not history.exists() or not (folder / 'validation_metrics.json').exists():
+    """(score, epoch) of the best validation epoch, or None if the run has not finished."""
+    if not (folder / 'validation_metrics.json').exists():
         return None
     key, pick = METRIC[task]
-    rows = [json.loads(line) for line in history.read_text().splitlines() if line.strip()]
+    rows = [json.loads(line) for line in (folder / 'history.jsonl').read_text().splitlines()]
     best = pick(rows, key=lambda r: r[key])
     return best[key], best['epoch']
 
 
-def launch(job):
-    task, name, overrides, seed, epochs, dry = job
+def run(job):
+    task, name, overrides, seed = job
     folder = run_dir(task, name, seed)
-    if best_validation(task, folder) is not None:
-        return job, 'skipped'
+    if best_validation(task, folder):
+        return
+    Path('outputs').mkdir(exist_ok=True)
     cmd = [sys.executable, '-u', 'finetune.py', f'model={MODEL}', f'task={task}', f'seed={seed}',
            'device=cpu', f'hydra.run.dir={folder}', *overrides]
-    if epochs:
-        cmd.append(f'train.epochs={epochs}')
-    if dry:
-        print(' '.join(cmd))
-        return job, 'dry'
-    log = Path('outputs') / f'tune_{task}_{name}_s{seed}.log'
-    log.parent.mkdir(exist_ok=True)
-    with log.open('w') as f:
-        code = subprocess.call(cmd, stdout=f, stderr=subprocess.STDOUT)
-    return job, 'ok' if code == 0 else f'FAILED (see {log})'
-
-
-def summarize(task, seeds):
-    key, pick = METRIC[task]
-    rows = []
-    for name, overrides in GRID:
-        scores, epochs = [], []
-        for seed in seeds:
-            best = best_validation(task, run_dir(task, name, seed))
-            if best:
-                scores.append(best[0])
-                epochs.append(best[1])
-        if scores:
-            rows.append({'config': name, 'overrides': ' '.join(overrides), 'runs': len(scores),
-                         'val_mean': statistics.mean(scores),
-                         'val_std': statistics.stdev(scores) if len(scores) > 1 else 0.,
-                         'best_epochs': ' '.join(map(str, epochs))})
-    rows.sort(key=lambda r: r['val_mean'], reverse=(pick is max))
-    out = Path('runs') / f'tuning_{task}.csv'
-    with out.open('w', newline='') as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0])) if rows else None
-        if writer:
-            writer.writeheader()
-            writer.writerows(rows)
-    direction = 'lower is better' if pick is min else 'higher is better'
-    print(f'\n{task}: validation {key} ({direction}), mean over seeds, best first')
-    print(f'{"config":<16} {"runs":>4} {"mean":>8} {"std":>7}  best epochs')
-    for r in rows:
-        print(f'{r["config"]:<16} {r["runs"]:>4} {r["val_mean"]:>8.4f} {r["val_std"]:>7.4f}  {r["best_epochs"]}')
-    if rows:
-        print(f'Saved {out}')
+    with open(f'outputs/tune_{task}_{name}_s{seed}.log', 'w') as log:
+        subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--task', choices=['regression', 'classification'], required=True)
-    parser.add_argument('--seeds', default='42,43,44', help='Comma-separated training seeds')
+    parser.add_argument('--seeds', default='42,43,44')
     parser.add_argument('--jobs', type=int, default=2, help='Runs in parallel')
-    parser.add_argument('--epochs', type=int, default=0, help='Override train.epochs (0 keeps the config default)')
-    parser.add_argument('--dry-run', action='store_true', help='Print the commands without running them')
     args = parser.parse_args()
     seeds = [int(s) for s in args.seeds.split(',')]
-    jobs = [(args.task, name, overrides, seed, args.epochs, args.dry_run)
-            for seed in seeds for name, overrides in GRID]
     with ThreadPoolExecutor(args.jobs) as pool:
-        for (task, name, _, seed, _, _), status in pool.map(launch, jobs):
-            if status != 'dry':
-                print(f'{task} {name} seed={seed}: {status}', flush=True)
-    if not args.dry_run:
-        summarize(args.task, seeds)
+        list(pool.map(run, [(args.task, name, overrides, seed)
+                            for seed in seeds for name, overrides in GRID]))
+    key, pick = METRIC[args.task]
+    rows = []
+    for name, _ in GRID:
+        found = [best_validation(args.task, run_dir(args.task, name, seed)) for seed in seeds]
+        found = [f for f in found if f]
+        if found:
+            scores = [f[0] for f in found]
+            std = statistics.stdev(scores) if len(scores) > 1 else 0.
+            rows.append((statistics.mean(scores), std, name, [f[1] for f in found]))
+    rows.sort(key=lambda r: r[0], reverse=pick is max)
+    print(f'\n{args.task}: validation {key}, mean over seeds, best first')
+    print(f'{"config":<16} {"runs":>4} {"mean":>8} {"std":>7}  best epochs')
+    for mean, std, name, epochs in rows:
+        print(f'{name:<16} {len(epochs):>4} {mean:>8.4f} {std:>7.4f}  {" ".join(map(str, epochs))}')
 
 
 if __name__ == '__main__':
