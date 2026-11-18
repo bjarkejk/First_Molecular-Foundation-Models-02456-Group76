@@ -15,9 +15,9 @@ set -euo pipefail
 # MODEL: atom_jepa | morgan_mlp | rdkit_mlp | morgan_rdkit_mlp | morgan_rdkit_lgbm (see conf/model/)
 # TASK: regression | classification
 # OVERRIDES: extra Hydra overrides separated by spaces, e.g. OVERRIDES="train.epochs=50"
-MODEL="${MODEL:-atom_jepa}"
+MODEL="${MODEL:-chemeleon}"
 TASK="${TASK:-regression}"
-OVERRIDES="${OVERRIDES:-}"
+OVERRIDES="${OVERRIDES:-train.epochs=100}"
 
 # Submit from the starter directory. Set up this venv BEFORE submitting.
 cd "${LS_SUBCWD:?Submit using bsub from the starter directory}"
