@@ -9,6 +9,8 @@ model:
   checkpoint: molecules   # Released encoder name or local checkpoint path
   precision: fp32         # bf16 is faster on L40s/A100 but emulated (slower) on V100
   freeze_encoder: false   # true trains only the readout head
+  multi_conformers: false # true: read data/conformers_multi (make_conformers.py), random conformer per training step
+  freeze_epochs: 0       # k > 0: freeze the encoder for the first k epochs, then train it too
   encoder_lr: 1.0e-5
   readout_lr: 1.0e-3
 

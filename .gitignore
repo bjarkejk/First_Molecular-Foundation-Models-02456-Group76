@@ -12,3 +12,4 @@ multirun/
 
 # Systemfiler
 .DS_Store
+.hf_cache/

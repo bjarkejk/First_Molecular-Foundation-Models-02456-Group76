@@ -1,0 +1,5 @@
+- model=atom_jepa
+- task=classification
+- seed=42
+- device=cuda
+- model.freeze_epochs=3
