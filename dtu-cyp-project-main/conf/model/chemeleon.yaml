@@ -1,15 +1,18 @@
 # @package _global_
-# Pretrained CheMeleon
+# CheMeleon pretrained Chemprop encoder + project readout head.
 defaults:
   - override /readout: mlp
 
 model:
   name: chemeleon
   type: chemeleon
+  checkpoint: chemeleon       # Downloads official weights on first run; may be a local .pt path
+  freeze_encoder: false
+  encoder_lr: 1.0e-5
   readout_lr: 1.0e-3
 
 train:
   epochs: 20
-  batch_size: 8
+  batch_size: 32
   weight_decay: 1.0e-4
   grad_clip: 1.0
