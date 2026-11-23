@@ -11,20 +11,31 @@ import matplotlib.pyplot as plt
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS, FIGURES = ROOT / 'results', ROOT / 'figures'
 
-SURFACE, INK, INK_2, GRID = '#fcfcfb', '#0b0b0b', '#52514e', '#e4e3df'
-COLORS = {'morgan_mlp': '#2a78d6', 'morgan_rdkit_mlp': '#eb6834'}
+INK, INK_2, FAINT = '#1a1a1a', '#6b6b6b', '#e8e8e8'
+NAVY, GREY = '#1f3a5f', '#a3a3a3'
+COLORS = {'morgan_mlp': GREY, 'morgan_rdkit_mlp': NAVY}
 LABELS = {'morgan_mlp': 'Morgan MLP', 'morgan_rdkit_mlp': 'Morgan + RDKit MLP'}
-METRIC = {'regression': ('macro_ST-RAE', 'Macro ST-RAE (lower is better)', min),
-          'classification': ('macro_MCC', 'Macro MCC (higher is better)', max)}
+METRIC = {'regression': ('macro_ST-RAE', 'Macro ST-RAE (lower: better)', min),
+          'classification': ('macro_MCC', 'Macro MCC (higher: better)', max)}
 
 plt.rcParams.update({
-    'figure.facecolor': SURFACE, 'axes.facecolor': SURFACE, 'savefig.facecolor': SURFACE,
+    'figure.facecolor': 'white', 'axes.facecolor': 'white', 'savefig.facecolor': 'white',
+    'font.family': 'serif', 'font.serif': ['Times New Roman', 'STIXGeneral'], 'mathtext.fontset': 'stix',
     'text.color': INK, 'axes.labelcolor': INK_2, 'xtick.color': INK_2, 'ytick.color': INK_2,
-    'axes.edgecolor': GRID, 'axes.spines.top': False, 'axes.spines.right': False,
-    'axes.grid': True, 'grid.color': GRID, 'grid.linewidth': 0.8, 'axes.axisbelow': True,
-    'font.size': 10, 'axes.titlesize': 11, 'axes.titleweight': 'bold', 'axes.titlelocation': 'left',
-    'legend.frameon': False,
+    'axes.edgecolor': INK_2, 'axes.linewidth': 0.6,
+    'axes.spines.top': False, 'axes.spines.right': False, 'axes.spines.left': False,
+    'axes.grid': True, 'axes.grid.axis': 'y', 'grid.color': FAINT, 'grid.linewidth': 0.6, 'axes.axisbelow': True,
+    'xtick.major.size': 2.5, 'xtick.major.width': 0.6, 'ytick.major.size': 0,
+    'font.size': 10, 'axes.titlesize': 10, 'xtick.labelsize': 10, 'ytick.labelsize': 10,
+    'axes.titleweight': 'normal', 'axes.titlelocation': 'left', 'axes.titlepad': 8,
+    'lines.linewidth': 1.3, 'lines.solid_capstyle': 'round',
 })
+
+
+def tag(ax, items, x=0.98, y=0.96, step=0.11):
+    """Colour-coded text labels in a corner instead of a legend box."""
+    for i, (text, color) in enumerate(items):
+        ax.text(x, y - i * step, text, color=color, transform=ax.transAxes, ha='right', va='top')
 
 
 def load_runs():
@@ -54,29 +65,28 @@ def best_epoch(run, task):
 def curves(task, runs, path):
     key, ylabel, _ = METRIC[task]
     models = [m for (t, m) in runs if t == task]
-    fig, (ax_loss, ax_val) = plt.subplots(1, 2, figsize=(11, 4.2))
+    fig, (ax_loss, ax_val) = plt.subplots(1, 2, figsize=(7, 3.0))
     for m in models:
         run, color = runs[(task, m)], COLORS[m]
         epochs = [r['epoch'] for r in run['history']]
-        ax_loss.plot(epochs, [r['train_loss'] for r in run['history']], color=color, lw=2, label=LABELS[m])
-        ax_val.plot(epochs, [r[key] for r in run['history']], color=color, lw=2, label=LABELS[m])
+        ax_loss.plot(epochs, [r['train_loss'] for r in run['history']], color=color)
+        ax_val.plot(epochs, [r[key] for r in run['history']], color=color)
         b = best_epoch(run, task)
         score = next(r[key] for r in run['history'] if r['epoch'] == b)
-        ax_val.plot([b], [score], 'o', color=color, ms=8, mec=SURFACE, mew=2)
+        ax_val.plot([b], [score], 'o', color=color, ms=4.5, mfc='white', mew=1.3, zorder=3)
     if task == 'regression':
         base = next(iter(runs[(task, m)]['baseline']['macro_ST-RAE'] for m in models))
-        ax_val.axhline(base, color=INK_2, lw=1.2, ls='--')
-        ax_val.annotate('predict the training mean', (100, base), textcoords='offset points',
-                        xytext=(0, -13), ha='right', color=INK_2, fontsize=9)
-    ax_loss.set(title='Training loss', xlabel='Epoch', ylabel='Loss')
-    ax_val.set(title='Validation score', xlabel='Epoch', ylabel=ylabel)
-    ax_loss.legend(loc='upper right')
-    marker = plt.Line2D([], [], marker='o', ls='', color=INK_2, ms=8, mec=SURFACE, mew=2)
-    ax_val.legend([marker], ['Best epoch (chosen on validation)'], loc='lower right')
-    fig.suptitle(f'{task.capitalize()}: baselines with default settings', x=0.01, ha='left',
-                 fontsize=13, fontweight='bold')
+        ax_val.axhline(base, color=INK_2, lw=0.7, ls=(0, (1, 2)))
+        ax_val.annotate('training mean', (100, base), textcoords='offset points',
+                        xytext=(0, -4), ha='right', va='top', color=INK_2)
+    if len(models) > 1:
+        tag(ax_loss, [(LABELS[m], COLORS[m]) for m in models])
+    ax_loss.set(title='Training loss', xlabel='Epoch')
+    ax_val.set(title=ylabel, xlabel='Epoch')
+    tag(ax_val, [('\u25cb selected epoch', INK_2)], x=0.98, y=0.06, step=0)
+    ax_val.texts[-1].set_va('bottom')
     fig.tight_layout()
-    fig.savefig(path, dpi=160)
+    fig.savefig(path, dpi=300)
     plt.close(fig)
 
 
@@ -84,43 +94,38 @@ def enzyme_curves(runs, path):
     """Per-enzyme validation MCC for the classification run."""
     run = runs[('classification', 'morgan_rdkit_mlp')]
     enzymes = [k for k in run['history'][0] if k.endswith('_is_TDI')]
-    fig, ax = plt.subplots(figsize=(6.5, 4.2))
-    shades = {'CYP2D6_is_TDI': '#2a78d6', 'CYP3A4_is_TDI': '#eb6834'}
+    fig, ax = plt.subplots(figsize=(3.39, 2.6))
+    shades = {'CYP2D6_is_TDI': GREY, 'CYP3A4_is_TDI': NAVY}
     for e in enzymes:
-        ax.plot([r['epoch'] for r in run['history']], [r[e]['MCC'] for r in run['history']],
-                color=shades[e], lw=1.8, label=e.replace('_is_TDI', ''))
-    ax.set(title='Validation MCC per enzyme', xlabel='Epoch', ylabel='MCC (higher is better)')
-    ax.legend(loc='lower right')
+        ax.plot([r['epoch'] for r in run['history']], [r[e]['MCC'] for r in run['history']], color=shades[e], lw=1.1)
+    tag(ax, [(e.replace('_is_TDI', ''), shades[e]) for e in enzymes], y=0.30, step=0.11)
+    ax.set(title='Validation MCC per enzyme', xlabel='Epoch')
     fig.tight_layout()
-    fig.savefig(path, dpi=160)
+    fig.savefig(path, dpi=300)
     plt.close(fig)
 
 
 def summary(runs, path):
-    """Validation and test score of the epoch chosen on validation."""
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2), gridspec_kw={'width_ratios': [2, 1.3]})
+    """Validation (open) and test (filled) score of the epoch chosen on validation."""
+    fig, axes = plt.subplots(1, 2, figsize=(7, 3.0), gridspec_kw={'width_ratios': [2, 1.2]})
     for ax, task in zip(axes, ['regression', 'classification']):
         key, ylabel, _ = METRIC[task]
         models = [m for (t, m) in runs if t == task]
-        width = 0.36
         for i, m in enumerate(models):
-            run = runs[(task, m)]
-            for j, (split, hatch) in enumerate([('val', ''), ('test', '//')]):
-                x = i + (j - 0.5) * width
-                value = run[split][key]
-                ax.bar(x, value, width * 0.9, color=COLORS[m], hatch=hatch,
-                       edgecolor=SURFACE if not hatch else 'white', linewidth=0)
-                ax.annotate(f'{value:.3f}', (x, value), textcoords='offset points', xytext=(0, 3),
-                            ha='center', color=INK, fontsize=9)
+            val, test = runs[(task, m)]['val'][key], runs[(task, m)]['test'][key]
+            ax.plot([i, i], [val, test], color=COLORS[m], lw=1.3, zorder=1)
+            ax.plot([i], [val], 'o', color=COLORS[m], mfc='white', mew=1.3, ms=6, zorder=2)
+            ax.plot([i], [test], 'o', color=COLORS[m], ms=6, zorder=2)
+            ax.annotate(f'{val:.3f}', (i, val), textcoords='offset points', xytext=(-8, 0), ha='right', va='center')
+            ax.annotate(f'{test:.3f}', (i, test), textcoords='offset points', xytext=(8, 0), ha='left', va='center')
         ax.set_xticks(range(len(models)), [LABELS[m] for m in models])
-        ax.set(title=task.capitalize(), ylabel=ylabel)
+        ax.set_xlim(-0.6, len(models) - 0.4)
+        ax.margins(y=0.3)
+        ax.set(title=ylabel)
         ax.grid(axis='x', visible=False)
-        ax.set_ylim(0, ax.get_ylim()[1] * 1.18)  # headroom for the legend above the bars
-    handles = [plt.Rectangle((0, 0), 1, 1, fc='#8c8b86'), plt.Rectangle((0, 0), 1, 1, fc='#8c8b86', hatch='//', ec='white')]
-    axes[0].legend(handles, ['Validation (best epoch)', 'Test'], loc='upper center', ncol=2)
-    fig.suptitle('Selected epoch: validation and test score', x=0.01, ha='left', fontsize=13, fontweight='bold')
+    tag(axes[0], [('\u25cb validation   \u25cf test', INK_2)], x=0.98, y=0.96, step=0)
     fig.tight_layout()
-    fig.savefig(path, dpi=160)
+    fig.savefig(path, dpi=300)
     plt.close(fig)
 
 
