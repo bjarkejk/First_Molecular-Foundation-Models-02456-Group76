@@ -15,6 +15,8 @@ from atom_jepa.conformers import smiles_to_samples
 from rdkit import Chem, rdBase
 from sklearn.model_selection import GroupShuffleSplit
 
+from chemprop.featurizers import SimpleMoleculeMolGraphFeaturizer
+
 DATA_REVISION = '146282d2ce1532f1803679a834a9bec9dac1e482'
 ATOM_JEPA_VERSION = importlib.metadata.version('atom-jepa')
 REG = [f'{c}_pIC50_direct_inhibition' for c in ['CYP1A2', 'CYP2C9', 'CYP2D6', 'CYP3A4']]
@@ -33,6 +35,31 @@ def conformer(job):
         sample = smiles_to_samples(smiles, num_conformers=1, seed=seed, mmff_max_iters=500)[0]
         np.savez_compressed(path, z=sample['atomic_numbers'].numpy(),
                             pos=sample['node_coordinates'].numpy())
+        return key, ''
+    except Exception as exc:
+        return key, str(exc)
+
+def chemeleon_graph(job):
+    key, smiles, folder = job
+    path = Path(folder) / f'{key}.npz'
+    if path.exists():
+        return key, ''
+    try:
+        # Create the molecular graphs that chemeleon needs
+        mol = Chem.MolFromSmiles(smiles)
+        if mol is None:
+            raise ValueError(f'Invalid SMILES: {smiles}')
+        
+        graph = SimpleMoleculeMolGraphFeaturizer()(mol)
+
+        np.savez_compressed(
+            path,
+            V = graph.V,
+            E = graph.E,
+            edge_index = graph.edge_index,
+            rev_edge_index = graph.rev_edge_index
+        )
+
         return key, ''
     except Exception as exc:
         return key, str(exc)
@@ -124,6 +151,33 @@ def main():
     frame['canonical_smiles'] = frame.SMILES.map(canonical)
     # Raw-SMILES cache keys preserve the exact input and atom ordering of the pipeline.
     frame['key'] = frame.SMILES.map(lambda s: hashlib.sha256(s.encode()).hexdigest())
+
+    # Chemeleon saves
+    folder = args.out / 'chemeleon'
+    folder.mkdir(exist_ok=True)
+
+    work = [
+        (r.key, r.SMILES, str(folder))
+        for r in frame.drop_duplicates('key').itertuples()
+    ]
+
+    results = []
+    with ProcessPoolExecutor(max_workers=args.workers) as pool:
+        for i, result in enumerate(pool.map(chemeleon_graph, work), 1):
+            results.append(result)
+            if i % 100 == 0:
+                print(f'CheMeleon graphs {i}/{len(work)}', flush=True)
+
+    report = pd.DataFrame(results, columns=['key', 'error'])
+    report.to_csv(args.out / 'chemeleon_report.csv', index=False)
+
+    failed = report.loc[report.error != '', 'key']
+    if (len(failed)):
+        raise RuntimeError(
+            f'Failed to generate {len(failed)} Chemeleon graphs '
+            f'See {args.out / "chemeleon_report.csv"}'
+        )
+    
     folder = args.out / 'conformers'
     folder.mkdir(exist_ok=True)
     unique = frame.drop_duplicates('key')
