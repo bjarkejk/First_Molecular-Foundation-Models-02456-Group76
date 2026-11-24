@@ -1,0 +1,6 @@
+- model=morgan_rdkit_mlp
+- task=regression
+- seed=43
+- device=cpu
+- train.weight_decay=0.1
+- readout.hidden_dim=256

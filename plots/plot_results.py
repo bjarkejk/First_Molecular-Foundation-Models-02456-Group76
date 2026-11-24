@@ -45,6 +45,8 @@ def load_runs():
         folder = history.parent
         if folder.name.startswith('tune_'):  # tuning sweeps are summarised by tune_baseline.py
             continue
+        if folder.name.endswith(('_s43', '_s44')):  # extra seeds only enter the seed comparison
+            continue
         needed = [folder / 'validation_metrics.json', folder / 'test_metrics.json']
         if not all(p.exists() for p in needed):
             continue
@@ -107,7 +109,7 @@ def enzyme_curves(runs, path):
 
 def summary(runs, path):
     """Validation (open) and test (filled) score of the epoch chosen on validation."""
-    fig, axes = plt.subplots(1, 2, figsize=(7, 3.0), gridspec_kw={'width_ratios': [2, 1.2]})
+    fig, axes = plt.subplots(1, 2, figsize=(7, 3.0), gridspec_kw={'width_ratios': [1, 1]})
     for ax, task in zip(axes, ['regression', 'classification']):
         key, ylabel, _ = METRIC[task]
         models = [m for (t, m) in runs if t == task]
@@ -118,7 +120,7 @@ def summary(runs, path):
             ax.plot([i], [test], 'o', color=COLORS[m], ms=6, zorder=2)
             ax.annotate(f'{val:.3f}', (i, val), textcoords='offset points', xytext=(-8, 0), ha='right', va='center')
             ax.annotate(f'{test:.3f}', (i, test), textcoords='offset points', xytext=(8, 0), ha='left', va='center')
-        ax.set_xticks(range(len(models)), [LABELS[m] for m in models])
+        ax.set_xticks(range(len(models)), [LABELS[m].replace(' MLP', '\nMLP') for m in models])
         ax.set_xlim(-0.6, len(models) - 0.4)
         ax.margins(y=0.3)
         ax.set(title=ylabel)

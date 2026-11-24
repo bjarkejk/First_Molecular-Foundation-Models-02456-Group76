@@ -1,0 +1,5 @@
+- model=morgan_rdkit_mlp
+- task=regression
+- seed=43
+- device=cpu
+- readout.dropout=0.3

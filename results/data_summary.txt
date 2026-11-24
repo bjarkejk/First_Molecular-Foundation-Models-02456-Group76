@@ -1,0 +1,41 @@
+== regression ==
+molecules per split: {'train': 3415, 'val': 728, 'test': 762} total 4905
+CYP1A2_pIC50_direct_inhibition: labels per split {'train': 973, 'val': 210, 'test': 229}
+CYP2C9_pIC50_direct_inhibition: labels per split {'train': 877, 'val': 209, 'test': 199}
+CYP2D6_pIC50_direct_inhibition: labels per split {'train': 1041, 'val': 230, 'test': 222}
+CYP3A4_pIC50_direct_inhibition: labels per split {'train': 1624, 'val': 337, 'test': 374}
+
+== classification ==
+molecules per split: {'train': 3382, 'val': 715, 'test': 723} total 4820
+CYP2D6_is_TDI: labels per split {'train': 1045, 'val': 230, 'test': 222}, positive fraction {'train': 0.195, 'val': 0.274, 'test': 0.257}
+CYP3A4_is_TDI: labels per split {'train': 2516, 'val': 530, 'test': 536}, positive fraction {'train': 0.213, 'val': 0.204, 'test': 0.222}
+
+== manifest.json ==
+{
+  "config": {
+    "data_revision": "146282d2ce1532f1803679a834a9bec9dac1e482",
+    "seed": 42,
+    "val_fraction": 0.15,
+    "test_fraction": 0.15,
+    "limit": null,
+    "rdkit": "2026.09.1",
+    "protocol": "atom-jepa-0.3.0"
+  },
+  "sha256": {
+    "cyp-challenge-TRAIN_inhibition.csv": "b8f79addd266fb6f9f4c222c5e4e73d926362328b6a8d2841871a54e46bd2278",
+    "cyp-challenge-TRAIN_TDI.csv": "b458f599a792412292664386e8f18adc5d4a4129d6bd212ae80a60fb9b96bb60"
+  },
+  "counts": {
+    "regression": {
+      "train": 3415,
+      "test": 762,
+      "val": 728
+    },
+    "classification": {
+      "train": 3382,
+      "test": 723,
+      "val": 715
+    }
+  },
+  "failed_conformers": 2
+}
