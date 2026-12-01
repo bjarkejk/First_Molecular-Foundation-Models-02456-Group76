@@ -8,6 +8,7 @@ model:
   type: chemeleon
   checkpoint: chemeleon       # Downloads official weights on first run; may be a local .pt path
   freeze_encoder: false
+  freeze_epochs: 0
   encoder_lr: 1.0e-5
   readout_lr: 1.0e-3
 

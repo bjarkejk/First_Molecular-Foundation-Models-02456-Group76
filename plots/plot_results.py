@@ -12,8 +12,8 @@ ROOT = Path(__file__).resolve().parent.parent
 RESULTS, FIGURES = ROOT / 'results', ROOT / 'figures'
 
 SURFACE, INK, INK_2, GRID = '#fcfcfb', '#0b0b0b', '#52514e', '#e4e3df'
-COLORS = {'morgan_mlp': '#2a78d6', 'morgan_rdkit_mlp': '#eb6834'}
-LABELS = {'morgan_mlp': 'Morgan MLP', 'morgan_rdkit_mlp': 'Morgan + RDKit MLP'}
+COLORS = {'morgan_mlp': '#2a78d6', 'morgan_rdkit_mlp': '#eb6834', 'chemeleon': '#12eb33', 'atom_jepa': '#eb12eb'}
+LABELS = {'morgan_mlp': 'Morgan MLP', 'morgan_rdkit_mlp': 'Morgan + RDKit MLP', 'chemeleon': "Chemeleon", 'atom_jepa': "Atom JEPA"}
 METRIC = {'regression': ('macro_ST-RAE', 'Macro ST-RAE (lower is better)', min),
           'classification': ('macro_MCC', 'Macro MCC (higher is better)', max)}
 
@@ -80,9 +80,9 @@ def curves(task, runs, path):
     plt.close(fig)
 
 
-def enzyme_curves(runs, path):
+def enzyme_curves(runs, path, model):
     """Per-enzyme validation MCC for the classification run."""
-    run = runs[('classification', 'morgan_rdkit_mlp')]
+    run = runs[model]
     enzymes = [k for k in run['history'][0] if k.endswith('_is_TDI')]
     fig, ax = plt.subplots(figsize=(6.5, 4.2))
     shades = {'CYP2D6_is_TDI': '#2a78d6', 'CYP3A4_is_TDI': '#eb6834'}
@@ -132,8 +132,12 @@ def main():
     for task in ('regression', 'classification'):
         if any(t == task for (t, _) in runs):
             curves(task, runs, FIGURES / f'{task}_curves.png')
-    if ('classification', 'morgan_rdkit_mlp') in runs:
-        enzyme_curves(runs, FIGURES / 'classification_per_enzyme.png')
+    cur = ('classification', 'morgan_rdkit_mlp')
+    if cur in runs:
+        enzyme_curves(runs, FIGURES / 'classification_per_enzyme_mordan_rdkit.png', cur)
+    cur = ('classification', 'chemeleon')
+    if cur in runs:
+        enzyme_curves(runs, FIGURES / 'classification_per_enzyme_chemeleon.png', cur)
     summary(runs, FIGURES / 'summary.png')
     for (task, model), run in sorted(runs.items()):
         print(task, model, run['run'], 'best epoch', best_epoch(run, task))
