@@ -1,0 +1,6 @@
+- model=chemeleon
+- task=classification
+- seed=42
+- device=cuda
+- train.epochs=100
+- train.batch_size=64

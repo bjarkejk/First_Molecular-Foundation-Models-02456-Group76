@@ -1,0 +1,6 @@
+- model=chemeleon
+- task=classification
+- seed=42
+- device=cuda
+- train.epochs=100
+- train.weight_decay=0.001
