@@ -1,0 +1,13 @@
+\begin{tabular}{lcc}
+\hline
+Configuration & Regression & Classification \\
+ & MA-ST-RAE $\downarrow$ & mean MCC $\uparrow$ \\
+\hline
+Morgan fingerprints only (default) & $0.837 \pm 0.010$ & $0.202 \pm 0.018$ \\
+Default & $0.749 \pm 0.013$ & $0.270 \pm 0.009$ \\
+Dropout 0.3 & $0.734 \pm 0.011$ & $0.276 \pm 0.017$ \\
+Weight decay 0.1 & $0.749 \pm 0.012$ & \textbf{$0.284 \pm 0.015$} \\
+Weight decay 0.1 + dropout 0.3 & \textbf{$0.730 \pm 0.010$} & $0.278 \pm 0.022$ \\
+Hidden size 256 & $0.781 \pm 0.028$ & $0.283 \pm 0.013$ \\
+\hline
+\end{tabular}

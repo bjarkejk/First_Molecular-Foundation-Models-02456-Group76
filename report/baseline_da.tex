@@ -1,0 +1,24 @@
+% Baseline-afsnit (del 2), dansk udkast. Kun valideringstal; test-tal hører til tabellen i del 5.
+% Forudsætter: figures/baseline_table.tex (genereres af plots/baseline_figs.py),
+% figures/baseline_sweep.png i appendikset (fig:sweep), og bib-nøglen atomjepa.
+\section{Baseline}
+\label{sec:baseline}
+
+Som baseline bruger vi en MLP på molekylære features: et Morgan count-fingerprint (radius 2, 1024 bits) sammenkædet med 200 normaliserede RDKit-deskriptorer, skaleret med en quantile-transformation fittet på træningsdata. Hovedet er en MLP med tre lineære lag, 512 skjulte enheder, ReLU og dropout 0,1. Modellen trænes med AdamW (lr $10^{-3}$, weight decay $10^{-2}$, batch 64, op til 100 epoker) med maskeret MSE på standardiserede mål for regression og maskeret binær krydsentropi for klassifikation, så manglende labels ignoreres. Den bedste epoke vælges på validering. Træningsloopet og hovedet er de samme som for Atom-JEPA~\cite{atomjepa}, så sammenligningen handler om repræsentationen. Som reference giver træningsgennemsnittet MA-ST-RAE 0,983 og MCC 0 på validering.
+
+Vi valgte at kombinere fingerprint og deskriptorer, fordi det klart slår fingerprint alene. Med default-indstillinger og tre seeds (42, 43, 44) er MA-ST-RAE $0{,}837 \pm 0{,}010$ mod $0{,}749 \pm 0{,}013$, og MCC er $0{,}202 \pm 0{,}018$ mod $0{,}270 \pm 0{,}009$ (tabel~\ref{tab:baseline}).
+
+\begin{table}[t]
+\centering\small
+\caption{Validering for baseline-MLP'en: gennemsnit $\pm$ standardafvigelse over tre seeds (bedste epoke). Fed markerer den valgte konfiguration. Alle 18 konfigurationer er vist i figur~\ref{fig:sweep}.}
+\label{tab:baseline}
+\input{figures/baseline_table.tex}
+\end{table}
+
+\paragraph{Tuning.} Vi ændrede ét valg ad gangen: dropout (0,3; 0,5), weight decay (0,1; 0,3), skjult bredde (128; 256), dybde (to lag), læringsrate ($3\cdot10^{-4}$; $10^{-4}$) og batchstørrelse (32; 128), og kombinerede derefter de bedste ændringer. Det giver 18 konfigurationer, hver trænet med tre seeds på det faste split (seed 42). Konfigurationerne er rangeret efter gennemsnitlig valideringsscore.
+
+\paragraph{Hvad hjalp.} På regression overfitter modellen hurtigt: den bedste epoke ligger mellem 1 og 4 i langt de fleste kørsler. Dropout på 0,3 eller mere forbedrer MA-ST-RAE fra 0,749 til ca.\ 0,734, mens weight decay alene ikke ændrer noget (0,749). Bedst er weight decay 0,1 kombineret med dropout 0,3 ($0{,}730 \pm 0{,}010$). Større skjult bredde forværrer resultatet ($0{,}781 \pm 0{,}028$ for 256). Forskellene mellem de bedste konfigurationer er mindre end én standardafvigelse, så deres indbyrdes rangering er usikker. På klassifikation ligger alle konfigurationer mellem 0,243 og 0,284 i MCC. Weight decay 0,1 giver det bedste resultat ($0{,}284 \pm 0{,}015$ mod $0{,}270 \pm 0{,}009$ for default), men gevinsten er omkring én standardafvigelse. Baseline'en er altså lidt følsom over for hyperparametre i regression og næsten ufølsom i klassifikation.
+
+\paragraph{Valgte konfigurationer.} Til den endelige sammenligning bruger vi weight decay 0,1 og dropout 0,3 til regression og weight decay 0,1 til klassifikation, alt andet som default. Kørslen med seed 42 giver MA-ST-RAE 0,726 og MCC 0,294 på validering (bedste epoke 2 og 33). På regression er CYP3A4 nemmest (ST-RAE 0,46), mens CYP2D6 næsten ikke slår træningsgennemsnittet (0,97 mod 0,997).
+
+\paragraph{Forbehold.} Valideringssættene er små (209--530 labels pr. enzym), så scorerne er støjende. Valg af bedste epoke blandt 100 giver desuden et optimistisk valideringstal. Tuningen dækker ikke featurisering (fingerprint-radius, bits, skalering) eller læringsrateplaner. Testresultaterne for de valgte konfigurationer vises kun i den samlede sammenligning (afsnit~\ref{sec:comparison}).

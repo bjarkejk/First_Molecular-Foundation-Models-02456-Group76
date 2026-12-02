@@ -13,3 +13,7 @@ multirun/
 # Systemfiler
 .DS_Store
 .hf_cache/
+
+# Editor-låsefiler og kursets rapportskabelon
+.#*
+02456_report_template/
