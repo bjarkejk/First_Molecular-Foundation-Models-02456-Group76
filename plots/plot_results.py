@@ -4,6 +4,7 @@
 Usage (from the repo root): python plots/plot_results.py
 For each (task, model) the newest run with a complete history is used."""
 import json
+import textwrap
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -19,6 +20,11 @@ LABELS = {'morgan_mlp': 'Morgan MLP', 'morgan_rdkit_mlp': 'Morgan + RDKit MLP',
           'chemeleon': 'Chemeleon', 'atom_jepa': 'Atom JEPA'}
 METRIC = {'regression': ('macro_ST-RAE', 'Macro ST-RAE (lower: better)', min),
           'classification': ('macro_MCC', 'Macro MCC (higher: better)', max)}
+# Atom-JEPA enters the summary with its prediction averaged over K conformers (eval_conformers.py),
+# read from conformers_{val,test}.json in the run chosen on validation for each task.
+K = 10
+ATOM_JEPA = {'regression': 'regression/atom_jepa/multi_conformers',
+             'classification': 'classification/atom_jepa/freeze6'}
 
 plt.rcParams.update({
     'figure.facecolor': 'white', 'axes.facecolor': 'white', 'savefig.facecolor': 'white',
@@ -59,6 +65,21 @@ def load_runs():
             'baseline': json.loads((folder / 'baseline_metrics.json').read_text()),
             'run': folder.name}
     return runs
+
+
+def load_atom_jepa():
+    """{(task, 'atom_jepa'): (validation score, test score)}, both averaged over K conformers."""
+    scores = {}
+    for task, folder in ATOM_JEPA.items():
+        key = METRIC[task][0]
+        pair = []
+        for split in ('val', 'test'):
+            result = json.loads((RESULTS / folder / f'conformers_{split}.json').read_text())
+            if result['n'] != K:
+                raise SystemExit(f"{folder}/conformers_{split}.json averages {result['n']} conformers, K is {K}")
+            pair.append(result['average'][key])
+        scores[(task, 'atom_jepa')] = tuple(pair)
+    return scores
 
 
 def best_epoch(run, task):
@@ -109,20 +130,23 @@ def enzyme_curves(runs, path, model):
     plt.close(fig)
 
 
-def summary(runs, path):
-    """Validation (open) and test (filled) score of the epoch chosen on validation."""
+def summary(runs, path, extra):
+    """Validation (open) and test (filled) score of the epoch chosen on validation.
+    extra: {(task, model): (val, test)} for models scored outside load_runs (Atom-JEPA)."""
+    scores = {(t, m): (r['val'][METRIC[t][0]], r['test'][METRIC[t][0]]) for (t, m), r in runs.items()}
+    scores.update(extra)
     fig, axes = plt.subplots(1, 2, figsize=(7, 3.0), gridspec_kw={'width_ratios': [1, 1]})
     for ax, task in zip(axes, ['regression', 'classification']):
         key, ylabel, _ = METRIC[task]
-        models = [m for (t, m) in runs if t == task]
+        models = [m for (t, m) in scores if t == task]
         for i, m in enumerate(models):
-            val, test = runs[(task, m)]['val'][key], runs[(task, m)]['test'][key]
+            val, test = scores[(task, m)]
             ax.plot([i, i], [val, test], color=COLORS[m], lw=1.3, zorder=1)
             ax.plot([i], [val], 'o', color=COLORS[m], mfc='white', mew=1.3, ms=6, zorder=2)
             ax.plot([i], [test], 'o', color=COLORS[m], ms=6, zorder=2)
             ax.annotate(f'{val:.3f}', (i, val), textcoords='offset points', xytext=(-8, 0), ha='right', va='center')
             ax.annotate(f'{test:.3f}', (i, test), textcoords='offset points', xytext=(8, 0), ha='left', va='center')
-        ax.set_xticks(range(len(models)), [LABELS[m].replace(' MLP', '\nMLP') for m in models])
+        ax.set_xticks(range(len(models)), [textwrap.fill(LABELS[m], 9) for m in models])
         ax.set_xlim(-0.6, len(models) - 0.4)
         ax.margins(y=0.3)
         ax.set(title=ylabel)
@@ -147,7 +171,10 @@ def main():
     cur = ('classification', 'chemeleon')
     if cur in runs:
         enzyme_curves(runs, FIGURES / 'classification_per_enzyme_chemeleon.png', cur)
-    summary(runs, FIGURES / 'summary.png')
+    atom_jepa = load_atom_jepa()
+    summary(runs, FIGURES / 'summary.png', atom_jepa)
+    for (task, model), (val, test) in atom_jepa.items():
+        print(task, model, ATOM_JEPA[task], f'averaged over K={K} conformers: val {val:.3f}, test {test:.3f}')
     for (task, model), run in sorted(runs.items()):
         print(task, model, run['run'], 'best epoch', best_epoch(run, task))
     print(f'Wrote figures to {FIGURES}')
