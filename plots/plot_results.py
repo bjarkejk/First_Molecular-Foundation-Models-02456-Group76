@@ -13,8 +13,10 @@ RESULTS, FIGURES = ROOT / 'results', ROOT / 'figures'
 
 INK, INK_2, FAINT = '#1a1a1a', '#6b6b6b', '#e8e8e8'
 NAVY, GREY = '#1f3a5f', '#a3a3a3'
-COLORS = {'morgan_mlp': GREY, 'morgan_rdkit_mlp': NAVY}
-LABELS = {'morgan_mlp': 'Morgan MLP', 'morgan_rdkit_mlp': 'Morgan + RDKit MLP'}
+# Baseline colours from the baseline figures; Chemeleon and Atom-JEPA colours from origin/main.
+COLORS = {'morgan_mlp': GREY, 'morgan_rdkit_mlp': NAVY, 'chemeleon': '#12eb33', 'atom_jepa': '#eb12eb'}
+LABELS = {'morgan_mlp': 'Morgan MLP', 'morgan_rdkit_mlp': 'Morgan + RDKit MLP',
+          'chemeleon': 'Chemeleon', 'atom_jepa': 'Atom JEPA'}
 METRIC = {'regression': ('macro_ST-RAE', 'Macro ST-RAE (lower: better)', min),
           'classification': ('macro_MCC', 'Macro MCC (higher: better)', max)}
 
@@ -92,9 +94,9 @@ def curves(task, runs, path):
     plt.close(fig)
 
 
-def enzyme_curves(runs, path):
+def enzyme_curves(runs, path, model):
     """Per-enzyme validation MCC for the classification run."""
-    run = runs[('classification', 'morgan_rdkit_mlp')]
+    run = runs[model]
     enzymes = [k for k in run['history'][0] if k.endswith('_is_TDI')]
     fig, ax = plt.subplots(figsize=(3.39, 2.6))
     shades = {'CYP2D6_is_TDI': GREY, 'CYP3A4_is_TDI': NAVY}
@@ -139,8 +141,12 @@ def main():
     for task in ('regression', 'classification'):
         if any(t == task for (t, _) in runs):
             curves(task, runs, FIGURES / f'{task}_curves.png')
-    if ('classification', 'morgan_rdkit_mlp') in runs:
-        enzyme_curves(runs, FIGURES / 'classification_per_enzyme.png')
+    cur = ('classification', 'morgan_rdkit_mlp')
+    if cur in runs:
+        enzyme_curves(runs, FIGURES / 'classification_per_enzyme_mordan_rdkit.png', cur)
+    cur = ('classification', 'chemeleon')
+    if cur in runs:
+        enzyme_curves(runs, FIGURES / 'classification_per_enzyme_chemeleon.png', cur)
     summary(runs, FIGURES / 'summary.png')
     for (task, model), run in sorted(runs.items()):
         print(task, model, run['run'], 'best epoch', best_epoch(run, task))
