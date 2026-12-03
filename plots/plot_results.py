@@ -23,7 +23,7 @@ METRIC = {'regression': ('macro_ST-RAE', 'Macro ST-RAE (lower: better)', min),
 # Atom-JEPA enters the summary with its prediction averaged over K conformers (eval_conformers.py),
 # read from conformers_{val,test}.json in the run chosen on validation for each task.
 K = 10
-ATOM_JEPA = {'regression': 'regression/atom_jepa/multi_conformers',
+ATOM_JEPA = {'regression': 'regression/atom_jepa/freeze6',
              'classification': 'classification/atom_jepa/freeze6'}
 
 plt.rcParams.update({
